@@ -20,7 +20,7 @@ function PaidInput({
   return (
     <input
       className="input input-num input-box"
-      style={{ width: 92 }}
+      style={{ width: 102 }}
       inputMode="decimal"
       placeholder={placeholder}
       aria-label={ariaLabel}

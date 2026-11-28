@@ -30,7 +30,7 @@
   "editor.friends": "Friends",
   "editor.payer": "Main payer",
   "editor.setPayer": "Set as payer",
-  "editor.paidAmount": "Paid (THB)",
+  "editor.paidAmount": "Paid",
   "editor.paidHint": "Enter how much each person already paid (if blank, ★ paid the full bill)",
   "editor.mode": "Split method",
   "editor.modeEqual": "Equally",

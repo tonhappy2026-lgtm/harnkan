@@ -30,7 +30,7 @@
   "editor.friends": "เพื่อนประจำ",
   "editor.payer": "คนจ่ายหลัก",
   "editor.setPayer": "ตั้งเป็นคนจ่าย",
-  "editor.paidAmount": "ออกไปแล้ว (บาท)",
+  "editor.paidAmount": "ออกไปแล้ว",
   "editor.paidHint": "ใส่ยอดที่แต่ละคนออกไปแล้ว (ถ้าไม่ได้กรอก ดาว ★ คือคนออกทั้งหมด)",
   "editor.mode": "วิธีหาร",
   "editor.modeEqual": "หารเท่ากัน",
