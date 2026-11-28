@@ -3,7 +3,7 @@ import { newItem } from '../../domain/factory'
 import { formatBaht, parseBaht, type Satang } from '../../domain/money'
 import type { Bill, Item } from '../../domain/types'
 import { useT } from '../../i18n'
-import { Button, Section } from '../../ui/kit'
+import { Avatar, Button, Section, Sheet } from '../../ui/kit'
 
 function MoneyInput({
   satang,
@@ -44,6 +44,7 @@ function MoneyInput({
 
 export function ItemsSection({ bill, onChange }: { bill: Bill; onChange: (patch: Partial<Bill>) => void }) {
   const t = useT()
+  const [editingItemId, setEditingItemId] = useState<string | null>(null)
 
   if (bill.mode === 'equal') {
     return (
@@ -68,6 +69,7 @@ export function ItemsSection({ bill, onChange }: { bill: Bill; onChange: (patch:
   }
 
   function removeItem(id: string) {
+    if (editingItemId === id) setEditingItemId(null)
     onChange({ items: bill.items.filter((it) => it.id !== id) })
   }
 
@@ -76,67 +78,102 @@ export function ItemsSection({ bill, onChange }: { bill: Bill; onChange: (patch:
     const current = item.consumerIds.length === 0 ? allIds : item.consumerIds.filter((id) => allIds.includes(id))
     const exists = current.includes(personId)
     const next = exists ? current.filter((id) => id !== personId) : [...current, personId]
-    // Do not allow deselecting the last remaining person via chip toggle (prevents accidental flip to Everyone)
     if (next.length === 0) return
     const normalized = next.length === allIds.length ? [] : next
     updateItem(item.id, { consumerIds: normalized })
   }
 
+  function consumerSummary(item: Item): { label: string; warn: boolean } {
+    if (item.consumerIds.length === 0) return { label: t('editor.everyone'), warn: false }
+    const active = bill.people.filter((p) => item.consumerIds.includes(p.id))
+    if (active.length === 0) return { label: '0', warn: true }
+    if (active.length === bill.people.length) return { label: t('editor.everyone'), warn: false }
+    if (active.length <= 2) return { label: active.map((p) => p.name).join(', '), warn: false }
+    return { label: `${active[0].name}, ${active[1].name} +${active.length - 2}`, warn: false }
+  }
+
+  const editingItem = bill.items.find((it) => it.id === editingItemId) ?? null
+
   return (
-    <Section header={t('editor.items')}>
-      {bill.items.map((it) => {
-        const allSelected = it.consumerIds.length === 0
-        return (
-          <div key={it.id} className="cell" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 8 }}>
-            <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-              <input
-                className="input"
-                placeholder={t('editor.itemName')}
-                value={it.name}
-                onChange={(e) => updateItem(it.id, { name: e.target.value })}
-              />
-              <MoneyInput
-                satang={it.unitPrice}
-                placeholder={t('editor.price')}
-                ariaLabel={t('editor.price')}
-                onChange={(unitPrice) => updateItem(it.id, { unitPrice, qty: 1 })}
-              />
-              <Button variant="destructive" onClick={() => removeItem(it.id)}>
-                {t('common.delete')}
-              </Button>
-            </div>
-            {bill.people.length > 0 && (
-              <div className="chips">
-                <button
-                  type="button"
-                  className="chip"
-                  aria-pressed={allSelected}
-                  onClick={() => updateItem(it.id, { consumerIds: [] })}
-                >
-                  {t('editor.everyone')}
-                </button>
-                {bill.people.map((p) => {
-                  const active = allSelected || it.consumerIds.includes(p.id)
-                  return (
-                    <button
-                      key={p.id}
-                      type="button"
-                      className="chip"
-                      aria-pressed={active}
-                      onClick={() => toggleConsumer(it, p.id)}
-                    >
-                      {p.name}
-                    </button>
-                  )
-                })}
+    <>
+      <Section header={t('editor.items')}>
+        {bill.items.map((it) => {
+          const sum = consumerSummary(it)
+          return (
+            <div key={it.id} className="cell" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 5 }}>
+              <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                <input
+                  className="input"
+                  placeholder={t('editor.itemName')}
+                  value={it.name}
+                  onChange={(e) => updateItem(it.id, { name: e.target.value })}
+                />
+                <MoneyInput
+                  satang={it.unitPrice}
+                  placeholder={t('editor.price')}
+                  ariaLabel={t('editor.price')}
+                  onChange={(unitPrice) => updateItem(it.id, { unitPrice, qty: 1 })}
+                />
+                <Button variant="destructive" onClick={() => removeItem(it.id)}>
+                  {t('common.delete')}
+                </Button>
               </div>
-            )}
+              {bill.people.length > 0 && (
+                <div style={{ display: 'flex', alignItems: 'center' }}>
+                  <button
+                    type="button"
+                    className={`consumer-pill ${sum.warn ? 'warn' : ''}`.trim()}
+                    aria-label={`${t('editor.selectConsumers')} ${it.name || ''}`.trim()}
+                    onClick={() => setEditingItemId(it.id)}
+                  >
+                    {sum.label} ▾
+                  </button>
+                </div>
+              )}
+            </div>
+          )
+        })}
+        <div className="cell">
+          <Button onClick={() => onChange({ items: [...bill.items, newItem()] })}>+ {t('editor.addItem')}</Button>
+        </div>
+      </Section>
+
+      <Sheet open={editingItem !== null} onClose={() => setEditingItemId(null)}>
+        {editingItem && (
+          <div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+              <strong>{editingItem.name.trim() || t('editor.selectConsumers')}</strong>
+              <Button onClick={() => setEditingItemId(null)}>{t('common.done')}</Button>
+            </div>
+            <div className="chips" style={{ marginBottom: 10 }}>
+              <button
+                type="button"
+                className="chip"
+                aria-pressed={editingItem.consumerIds.length === 0}
+                onClick={() => updateItem(editingItem.id, { consumerIds: [] })}
+              >
+                {t('editor.everyone')}
+              </button>
+              {bill.people.map((p) => {
+                const active = editingItem.consumerIds.length === 0 || editingItem.consumerIds.includes(p.id)
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    className="chip"
+                    aria-pressed={active}
+                    onClick={() => toggleConsumer(editingItem, p.id)}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                  >
+                    <Avatar name={p.name} size="sm" />
+                    {p.name}
+                  </button>
+                )
+              })}
+            </div>
           </div>
-        )
-      })}
-      <div className="cell">
-        <Button onClick={() => onChange({ items: [...bill.items, newItem()] })}>+ {t('editor.addItem')}</Button>
-      </div>
-    </Section>
+        )}
+      </Sheet>
+    </>
   )
 }

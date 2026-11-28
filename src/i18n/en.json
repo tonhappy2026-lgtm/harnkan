@@ -43,6 +43,8 @@
   "editor.qty": "Qty",
   "editor.everyone": "Everyone",
   "editor.charges": "Service / Tax / Discount",
+  "editor.chargesNone": "No extra charges",
+  "editor.selectConsumers": "Who shared this item?",
   "editor.serviceCharge": "Service charge",
   "editor.vat": "VAT",
   "editor.vatInclusive": "Prices include VAT",

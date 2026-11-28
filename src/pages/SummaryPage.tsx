@@ -9,7 +9,7 @@ import { useT } from '../i18n'
 import { shareImage } from '../share/shareImage'
 import { buildShareText } from '../share/shareText'
 import { getBill, getSettings, saveBill } from '../store/db'
-import { Button, Cell, NavBar, Section, Sheet } from '../ui/kit'
+import { Avatar, Button, Cell, NavBar, Section, Sheet } from '../ui/kit'
 
 export default function SummaryPage() {
   const { id } = useParams<{ id: string }>()
@@ -183,48 +183,55 @@ export default function SummaryPage() {
           </Section>
 
           <div ref={cardRef} className="share-card">
-            <h2>{bill.title.trim() || t('bills.untitled')}</h2>
-            <div className="cell-sub" style={{ marginBottom: 12 }}>
-              {t('app.name')} · {bill.createdAt.slice(0, 10)}
-            </div>
-            {bill.people.map((p) => {
-              const paidAmt = result.paidByPerson[p.id] ?? 0
-              return (
-                <div key={p.id} className="share-row">
-                  <span>
-                    {p.name}{' '}
-                    {paidAmt > 0 && (
-                      <span className="muted">
-                        ({t('summary.alreadyPaid')} {formatBaht(paidAmt)})
-                      </span>
-                    )}
-                  </span>
-                  <span>{formatBaht(result.shares[p.id] ?? 0)}</span>
-                </div>
-              )
-            })}
-            <div className="share-row total">
-              <span>{t('summary.total')}</span>
-              <span>{formatBaht(result.total)}</span>
-            </div>
-            {result.settlements.length > 0 && (
-              <div style={{ marginTop: 12, paddingTop: 10, borderTop: '0.5px solid var(--sep)' }}>
-                <div className="cell-sub" style={{ marginBottom: 6, fontWeight: 600 }}>
-                  {t('summary.settlements')}
-                </div>
-                {result.settlements.map((s) => {
-                  const done = isSettled(s)
-                  return (
-                    <div key={`${s.fromId}->${s.toId}`} className="share-row">
-                      <span className={done ? 'strike' : ''}>
-                        {t('summary.transferTo', { from: nameOf(s.fromId), to: nameOf(s.toId) })}
-                      </span>
-                      <span className={done ? 'paid' : ''}>{formatBaht(s.amount)}</span>
-                    </div>
-                  )
-                })}
+            <div className="share-card-head">
+              <h2>{bill.title.trim() || t('bills.untitled')}</h2>
+              <div className="cell-sub">
+                {t('app.name')} · {bill.createdAt.slice(0, 10)}
               </div>
-            )}
+            </div>
+            <div className="share-card-body">
+              {bill.people.map((p) => {
+                const paidAmt = result.paidByPerson[p.id] ?? 0
+                return (
+                  <div key={p.id} className="share-row">
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                      <Avatar name={p.name} size="sm" />
+                      <span>
+                        {p.name}{' '}
+                        {paidAmt > 0 && (
+                          <span className="muted">
+                            ({t('summary.alreadyPaid')} {formatBaht(paidAmt)})
+                          </span>
+                        )}
+                      </span>
+                    </span>
+                    <span>{formatBaht(result.shares[p.id] ?? 0)}</span>
+                  </div>
+                )
+              })}
+              <div className="share-row total">
+                <span>{t('summary.total')}</span>
+                <span>{formatBaht(result.total)}</span>
+              </div>
+              {result.settlements.length > 0 && (
+                <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--sep)' }}>
+                  <div className="cell-sub" style={{ marginBottom: 6, fontWeight: 600 }}>
+                    {t('summary.settlements')}
+                  </div>
+                  {result.settlements.map((s) => {
+                    const done = isSettled(s)
+                    return (
+                      <div key={`${s.fromId}->${s.toId}`} className="share-row">
+                        <span className={done ? 'strike' : ''}>
+                          {t('summary.transferTo', { from: nameOf(s.fromId), to: nameOf(s.toId) })}
+                        </span>
+                        <span className={done ? 'paid' : ''}>{formatBaht(s.amount)}</span>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
           </div>
         </details>
       </div>

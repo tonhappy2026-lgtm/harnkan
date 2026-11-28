@@ -53,6 +53,9 @@ describe('BillEditorPage', () => {
     // SC 10% + VAT 7% on 900 -> 900 + 90 = 990 + 69.30 = 1,059.30
     await waitFor(() => expect(screen.getByTestId('editor-total')).toHaveTextContent('1,059.30'))
 
+    // Expand collapsed charges section first
+    await user.click(screen.getByText(/SC 10% · VAT 7%/))
+
     // Toggle SC off -> 900 + 63 = 963.00
     const scToggle = screen.getByRole('switch', { name: 'Service charge' })
     await user.click(scToggle)
@@ -70,10 +73,11 @@ describe('BillEditorPage', () => {
     await user.type(discInput, '12.50')
     await waitFor(() => expect(screen.getByTestId('editor-total')).toHaveTextContent('887.50'))
 
-    // Fix 2: Deselecting B and C leaves A; clicking A again must not flip back to Everyone
-    await user.click(screen.getByRole('button', { name: 'B' }))
-    await user.click(screen.getByRole('button', { name: 'C' }))
-    const btnA = screen.getByRole('button', { name: 'A' })
+    // Fix 2: Open consumer picker sheet; deselecting B and C leaves A; clicking A again must not flip back to Everyone
+    await user.click(screen.getByRole('button', { name: /ใครกินรายการนี้บ้าง/ }))
+    await user.click(screen.getByRole('button', { name: /B$/ }))
+    await user.click(screen.getByRole('button', { name: /C$/ }))
+    const btnA = screen.getByRole('button', { name: /A$/ })
     expect(btnA).toHaveAttribute('aria-pressed', 'true')
     await user.click(btnA)
     expect(btnA).toHaveAttribute('aria-pressed', 'true')

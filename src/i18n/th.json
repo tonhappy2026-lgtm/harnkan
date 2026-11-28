@@ -43,6 +43,8 @@
   "editor.qty": "จำนวน",
   "editor.everyone": "ทุกคน",
   "editor.charges": "ค่าบริการ / ภาษี / ส่วนลด",
+  "editor.chargesNone": "ไม่มีค่าบริการเพิ่ม",
+  "editor.selectConsumers": "ใครกินรายการนี้บ้าง",
   "editor.serviceCharge": "Service charge",
   "editor.vat": "VAT",
   "editor.vatInclusive": "ราคารวม VAT แล้ว",

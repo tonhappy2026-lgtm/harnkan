@@ -17,8 +17,8 @@ export default defineConfig({
         start_url: '/harnkan/',
         scope: '/harnkan/',
         display: 'standalone',
-        theme_color: '#007AFF',
-        background_color: '#F2F2F7',
+        theme_color: '#4F46E5',
+        background_color: '#F5F6FA',
         lang: 'th',
         icons: [
           { src: '/harnkan/icons/icon-192.png', sizes: '192x192', type: 'image/png' },

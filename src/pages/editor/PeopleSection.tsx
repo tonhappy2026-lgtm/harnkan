@@ -3,7 +3,7 @@ import { newPerson } from '../../domain/factory'
 import { formatBaht, parseBaht, type Satang } from '../../domain/money'
 import type { Bill, Person } from '../../domain/types'
 import { useT } from '../../i18n'
-import { Button, Cell, Section, Toggle } from '../../ui/kit'
+import { Avatar, Button, Cell, Section, Toggle } from '../../ui/kit'
 
 function PaidInput({
   satang,
@@ -20,7 +20,7 @@ function PaidInput({
   return (
     <input
       className="input input-num input-box"
-      style={{ width: 100 }}
+      style={{ width: 92 }}
       inputMode="decimal"
       placeholder={placeholder}
       aria-label={ariaLabel}
@@ -105,10 +105,11 @@ export function PeopleSection({
                 className="btn"
                 aria-label={`${t('editor.setPayer')} ${p.name}`}
                 onClick={() => onChange({ payerId: p.id })}
-                style={{ padding: '4px 8px', fontSize: 22 }}
+                style={{ padding: '4px 6px', fontSize: 18, minHeight: 32 }}
               >
                 <span className={isPayer ? 'payer-star' : 'muted'}>{isPayer ? '★' : '☆'}</span>
               </button>
+              <Avatar name={p.name} />
               <div className="cell-label">
                 <div>{p.name}</div>
                 {isPayer && <div className="cell-sub">{t('editor.payer')}</div>}
@@ -149,7 +150,7 @@ export function PeopleSection({
         </div>
         {unusedFriends.length > 0 && (
           <div className="cell" style={{ flexWrap: 'wrap' }}>
-            <span className="cell-sub" style={{ marginRight: 6 }}>
+            <span className="cell-sub" style={{ marginRight: 4 }}>
               {t('editor.friends')}:
             </span>
             <div className="chips">

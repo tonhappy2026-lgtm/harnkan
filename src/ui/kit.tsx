@@ -1,5 +1,26 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
 
+const AVATAR_PALETTE = ['#4f46e5', '#0ea5e9', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6', '#14b8a6', '#f97316']
+
+function avatarColor(seed: string): string {
+  let hash = 0
+  for (let i = 0; i < seed.length; i++) hash = (hash * 31 + seed.charCodeAt(i)) | 0
+  return AVATAR_PALETTE[Math.abs(hash) % AVATAR_PALETTE.length]
+}
+
+export function Avatar({ name, size = 'md' }: { name: string; size?: 'sm' | 'md' }) {
+  const initial = (name.trim()[0] || '?').toUpperCase()
+  return (
+    <span
+      className={`avatar ${size === 'sm' ? 'avatar-sm' : ''}`.trim()}
+      style={{ background: avatarColor(name.trim() || '?') }}
+      aria-hidden
+    >
+      {initial}
+    </span>
+  )
+}
+
 export function NavBar({ title, left, right }: { title?: ReactNode; left?: ReactNode; right?: ReactNode }) {
   return (
     <header className="navbar">
