@@ -184,7 +184,7 @@ export async function scanReceiptImage(file: File, apiKey: string): Promise<Scan
       lastStatus = status
       lastDetail = extractApiMessage(bodyText)
 
-      if (status === 404) {
+      if (status === 404 || status === 503 || status === 429) {
         if (!discovered && queue.length === 0) {
           discovered = true
           const dynamic = await discoverFlashModels(key, controller.signal)
@@ -197,12 +197,12 @@ export async function scanReceiptImage(file: File, apiKey: string): Promise<Scan
       if (status === 401 || status === 403 || (status === 400 && /api.?key/i.test(lastDetail))) {
         throw new ReceiptScanError('invalid-key', lastDetail)
       }
-      if (status === 429) {
-        throw new ReceiptScanError('rate-limit', lastDetail)
-      }
       throw new ReceiptScanError('network', `HTTP ${status}: ${lastDetail}`)
     }
 
+    if (lastStatus === 429 || lastStatus === 503) {
+      throw new ReceiptScanError('rate-limit', lastDetail)
+    }
     throw new ReceiptScanError('network', `HTTP ${lastStatus}: ${lastDetail}`)
   } catch (err) {
     if (err instanceof ReceiptScanError) throw err
