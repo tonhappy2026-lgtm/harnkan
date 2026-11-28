@@ -12,9 +12,29 @@ export class ReceiptScanError extends Error {
   }
 }
 
-const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash']
+const GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash', 'gemini-3.0-flash', 'gemini-2.5-flash']
 const MAX_DIMENSION = 1280
 const TIMEOUT_MS = 35_000
+
+async function discoverFlashModels(key: string, signal: AbortSignal): Promise<string[]> {
+  try {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`, {
+      signal,
+    })
+    if (!res.ok) return []
+    const json = (await res.json()) as {
+      models?: { name?: string; supportedGenerationMethods?: string[] }[]
+    }
+    const candidates = (json.models ?? [])
+      .filter((m) => m.name && m.supportedGenerationMethods?.includes('generateContent'))
+      .map((m) => m.name!.replace(/^models\//, ''))
+      .filter((name) => /flash/i.test(name) && !/embedding|tts|audio|live|thinking/i.test(name))
+    // Prefer newest version numbers first
+    return candidates.sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))
+  } catch {
+    return []
+  }
+}
 
 async function blobToBase64(blob: Blob): Promise<string> {
   return new Promise<string>((resolve, reject) => {
@@ -141,8 +161,15 @@ export async function scanReceiptImage(file: File, apiKey: string): Promise<Scan
   try {
     let lastStatus = 0
     let lastDetail = ''
+    const tried = new Set<string>()
+    const queue = [...GEMINI_MODELS]
+    let discovered = false
 
-    for (const model of GEMINI_MODELS) {
+    while (queue.length > 0) {
+      const model = queue.shift()!
+      if (tried.has(model)) continue
+      tried.add(model)
+
       const { status, bodyText } = await callGeminiModel(model, key, mimeType, data, controller.signal)
       if (status === 200) {
         const json = JSON.parse(bodyText) as {
@@ -157,8 +184,16 @@ export async function scanReceiptImage(file: File, apiKey: string): Promise<Scan
       lastStatus = status
       lastDetail = extractApiMessage(bodyText)
 
-      // If model not found (404), try fallback model; otherwise stop immediately.
-      if (status === 404) continue
+      if (status === 404) {
+        if (!discovered && queue.length === 0) {
+          discovered = true
+          const dynamic = await discoverFlashModels(key, controller.signal)
+          for (const m of dynamic) {
+            if (!tried.has(m)) queue.push(m)
+          }
+        }
+        continue
+      }
       if (status === 401 || status === 403 || (status === 400 && /api.?key/i.test(lastDetail))) {
         throw new ReceiptScanError('invalid-key', lastDetail)
       }
