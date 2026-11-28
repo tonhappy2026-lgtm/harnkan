@@ -27,6 +27,8 @@ describe('BillEditorPage', () => {
       id: 'b1',
       mode: 'itemized' as const,
       items: [],
+      serviceCharge: { enabled: true, percent: 10 },
+      vat: { enabled: true, percent: 7, inclusive: false },
     }
     await saveBill(bill)
 
@@ -113,7 +115,7 @@ describe('BillEditorPage', () => {
     await user.click(screen.getByRole('button', { name: /ถัดไป/ }))
     const amountInput = await screen.findByLabelText('ยอดอาหาร (บาท)')
     await user.type(amountInput, '1000')
-    // 1000 + 10% SC (100) + 7% VAT (77) = 1,177.00
-    await waitFor(() => expect(screen.getByTestId('editor-total')).toHaveTextContent('1,177.00'))
+    // SC & VAT disabled by default -> 1,000.00
+    await waitFor(() => expect(screen.getByTestId('editor-total')).toHaveTextContent('1,000.00'))
   })
 })

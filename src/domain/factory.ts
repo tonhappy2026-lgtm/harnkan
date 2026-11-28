@@ -15,8 +15,8 @@ export function newBill(people: Person[], defaults: Settings['defaults']): Bill 
     payerId: people[0]?.id ?? '',
     equalTotal: 0,
     items: [],
-    serviceCharge: { enabled: true, percent: defaults.scPercent },
-    vat: { enabled: true, percent: defaults.vatPercent, inclusive: false },
+    serviceCharge: { enabled: false, percent: defaults.scPercent },
+    vat: { enabled: false, percent: defaults.vatPercent, inclusive: false },
     discount: { enabled: false, type: 'amount', value: 0 },
     paidIds: [],
   }
