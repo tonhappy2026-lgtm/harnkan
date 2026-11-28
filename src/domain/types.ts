@@ -41,6 +41,7 @@ export type PromptPayType = 'phone' | 'nationalId' | 'ewallet'
 export interface Settings {
   language: 'th' | 'en'
   promptPay?: { type: PromptPayType; id: string }
+  geminiApiKey?: string
   friends: Person[]
   defaults: { scPercent: number; vatPercent: number }
 }

@@ -13,6 +13,8 @@ export default function SettingsPage({ onLangChange }: { onLangChange?: (lang: L
   const [settings, setSettings] = useState<Settings | null>(null)
   const [ppType, setPpType] = useState<PromptPayType>('phone')
   const [ppRaw, setPpRaw] = useState('')
+  const [geminiKey, setGeminiKey] = useState('')
+  const [showKey, setShowKey] = useState(false)
   const [scText, setScText] = useState('10')
   const [vatText, setVatText] = useState('7')
   const [friendName, setFriendName] = useState('')
@@ -22,6 +24,7 @@ export default function SettingsPage({ onLangChange }: { onLangChange?: (lang: L
     setSettings(s)
     setPpType(s.promptPay?.type ?? 'phone')
     setPpRaw(s.promptPay?.id ?? '')
+    setGeminiKey(s.geminiApiKey ?? '')
     setScText(String(s.defaults.scPercent))
     setVatText(String(s.defaults.vatPercent))
   }
@@ -148,6 +151,39 @@ export default function SettingsPage({ onLangChange }: { onLangChange?: (lang: L
               value={ppRaw}
               onChange={(e) => handlePpChange(ppType, e.target.value)}
             />
+          </div>
+        </Section>
+
+        <Section
+          header={t('settings.aiScan')}
+          footer={
+            <>
+              {t('settings.geminiHint')}{' '}
+              <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer" style={{ color: 'var(--tint)' }}>
+                aistudio.google.com/apikey
+              </a>
+            </>
+          }
+        >
+          <div className="cell">
+            <input
+              className="input"
+              type={showKey ? 'text' : 'password'}
+              autoComplete="off"
+              spellCheck={false}
+              placeholder={t('settings.geminiKey')}
+              aria-label={t('settings.geminiKey')}
+              value={geminiKey}
+              onChange={(e) => {
+                const v = e.target.value
+                setGeminiKey(v)
+                const next = { ...settings }
+                if (v.trim()) next.geminiApiKey = v.trim()
+                else delete next.geminiApiKey
+                persist(next)
+              }}
+            />
+            <Button onClick={() => setShowKey((s) => !s)}>{showKey ? t('settings.hide') : t('settings.show')}</Button>
           </div>
         </Section>
 

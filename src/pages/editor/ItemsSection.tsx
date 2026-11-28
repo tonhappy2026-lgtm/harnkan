@@ -1,8 +1,12 @@
-import { useState } from 'react'
+import { useRef, useState, type ChangeEvent } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { newItem } from '../../domain/factory'
 import { formatBaht, parseBaht, type Satang } from '../../domain/money'
+import type { ScannedItem } from '../../domain/receipt'
 import type { Bill, Item, Person } from '../../domain/types'
 import { useT } from '../../i18n'
+import { ReceiptScanError, scanReceiptImage } from '../../scan/geminiReceipt'
+import { getSettings } from '../../store/db'
 import { Avatar, Button, Section, Sheet } from '../../ui/kit'
 
 function MoneyInput({
@@ -44,7 +48,13 @@ function MoneyInput({
 
 export function ItemsSection({ bill, onChange }: { bill: Bill; onChange: (patch: Partial<Bill>) => void }) {
   const t = useT()
+  const nav = useNavigate()
+  const fileRef = useRef<HTMLInputElement>(null)
   const [editingItemId, setEditingItemId] = useState<string | null>(null)
+  const [scanning, setScanning] = useState(false)
+  const [scanError, setScanError] = useState<string | null>(null)
+  const [needKeyOpen, setNeedKeyOpen] = useState(false)
+  const [previewItems, setPreviewItems] = useState<ScannedItem[] | null>(null)
 
   if (bill.mode === 'equal') {
     return (
@@ -89,6 +99,62 @@ export function ItemsSection({ bill, onChange }: { bill: Bill; onChange: (patch:
     if (active.length === 0) return { isAll: false, people: [], warn: true }
     if (active.length === bill.people.length) return { isAll: true, people: bill.people, warn: false }
     return { isAll: false, people: active, warn: false }
+  }
+
+  async function handleScanClick() {
+    setScanError(null)
+    const s = await getSettings()
+    if (!s.geminiApiKey?.trim()) {
+      setNeedKeyOpen(true)
+      return
+    }
+    fileRef.current?.click()
+  }
+
+  async function handleFileChange(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+
+    const s = await getSettings()
+    if (!s.geminiApiKey?.trim()) {
+      setNeedKeyOpen(true)
+      return
+    }
+
+    setScanning(true)
+    setScanError(null)
+    try {
+      const items = await scanReceiptImage(file, s.geminiApiKey)
+      setPreviewItems(items)
+    } catch (err) {
+      if (err instanceof ReceiptScanError) {
+        if (err.code === 'missing-key') setNeedKeyOpen(true)
+        else if (err.code === 'invalid-key') setScanError(t('scan.errInvalidKey'))
+        else if (err.code === 'rate-limit') setScanError(t('scan.errRateLimit'))
+        else if (err.code === 'timeout') setScanError(t('scan.errTimeout'))
+        else if (err.code === 'empty') setScanError(t('scan.errEmpty'))
+        else setScanError(t('scan.errNetwork'))
+      } else {
+        setScanError(t('scan.errNetwork'))
+      }
+    } finally {
+      setScanning(false)
+    }
+  }
+
+  function confirmScannedItems() {
+    if (!previewItems || previewItems.length === 0) {
+      setPreviewItems(null)
+      return
+    }
+    const added: Item[] = previewItems
+      .filter((it) => it.name.trim() && it.unitPrice > 0)
+      .map((it) => ({ id: it.id, name: it.name.trim(), unitPrice: it.unitPrice, qty: 1, consumerIds: [] }))
+    if (added.length > 0) {
+      onChange({ items: [...bill.items, ...added] })
+    }
+    setPreviewItems(null)
   }
 
   const editingItem = bill.items.find((it) => it.id === editingItemId) ?? null
@@ -153,11 +219,28 @@ export function ItemsSection({ bill, onChange }: { bill: Bill; onChange: (patch:
             </div>
           )
         })}
-        <div className="cell">
+        <div className="cell" style={{ justifyContent: 'space-between' }}>
           <Button onClick={() => onChange({ items: [...bill.items, newItem()] })}>+ {t('editor.addItem')}</Button>
+          <Button variant="tinted" style={{ minHeight: 36, padding: '6px 12px' }} disabled={scanning} onClick={handleScanClick}>
+            {scanning ? t('scan.scanning') : `📷 ${t('scan.button')}`}
+          </Button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            aria-label={t('scan.button')}
+            style={{ display: 'none' }}
+            onChange={handleFileChange}
+          />
         </div>
+        {scanError && (
+          <div className="cell" style={{ color: 'var(--red)', fontSize: 13 }}>
+            {scanError}
+          </div>
+        )}
       </Section>
 
+      {/* Consumer picker sheet */}
       <Sheet open={editingItem !== null} onClose={() => setEditingItemId(null)}>
         {editingItem && (
           <div>
@@ -191,6 +274,71 @@ export function ItemsSection({ bill, onChange }: { bill: Bill; onChange: (patch:
                 )
               })}
             </div>
+          </div>
+        )}
+      </Sheet>
+
+      {/* Missing API key prompt sheet */}
+      <Sheet open={needKeyOpen} onClose={() => setNeedKeyOpen(false)}>
+        <div className="center" style={{ padding: '4px 4px 8px' }}>
+          <h3 style={{ margin: '0 0 6px' }}>{t('scan.needKeyTitle')}</h3>
+          <p className="muted" style={{ fontSize: 14, margin: '0 0 14px' }}>
+            {t('scan.needKeyDesc')}
+          </p>
+          <Button
+            variant="primary"
+            onClick={() => {
+              setNeedKeyOpen(false)
+              nav('/settings')
+            }}
+          >
+            {t('scan.goSettings')}
+          </Button>
+        </div>
+      </Sheet>
+
+      {/* Scanned items preview sheet */}
+      <Sheet open={previewItems !== null} onClose={() => setPreviewItems(null)}>
+        {previewItems && (
+          <div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+              <strong>{t('scan.previewTitle')}</strong>
+              <Button onClick={() => setPreviewItems(null)}>{t('common.cancel')}</Button>
+            </div>
+            <div className="list" style={{ marginBottom: 12 }}>
+              {previewItems.map((it) => (
+                <div key={it.id} className="cell" style={{ gap: 6 }}>
+                  <input
+                    className="input"
+                    value={it.name}
+                    onChange={(e) =>
+                      setPreviewItems((prev) =>
+                        prev ? prev.map((x) => (x.id === it.id ? { ...x, name: e.target.value } : x)) : prev,
+                      )
+                    }
+                  />
+                  <MoneyInput
+                    satang={it.unitPrice}
+                    placeholder={t('editor.price')}
+                    ariaLabel={`${t('editor.price')} ${it.name}`}
+                    onChange={(unitPrice) =>
+                      setPreviewItems((prev) =>
+                        prev ? prev.map((x) => (x.id === it.id ? { ...x, unitPrice } : x)) : prev,
+                      )
+                    }
+                  />
+                  <Button
+                    variant="destructive"
+                    onClick={() => setPreviewItems((prev) => (prev ? prev.filter((x) => x.id !== it.id) : prev))}
+                  >
+                    {t('common.delete')}
+                  </Button>
+                </div>
+              ))}
+            </div>
+            <Button variant="primary" disabled={previewItems.length === 0} onClick={confirmScannedItems}>
+              {t('scan.addCount', { n: previewItems.length })}
+            </Button>
           </div>
         )}
       </Sheet>
