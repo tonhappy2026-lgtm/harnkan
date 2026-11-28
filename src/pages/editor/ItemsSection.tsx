@@ -123,14 +123,16 @@ export function ItemsSection({ bill, onChange }: { bill: Bill; onChange: (patch:
       setPreviewItems(items)
     } catch (err) {
       if (err instanceof ReceiptScanError) {
+        const suffix = err.detail ? ` (${err.detail})` : ''
         if (err.code === 'missing-key') setNeedKeyOpen(true)
-        else if (err.code === 'invalid-key') setScanError(t('scan.errInvalidKey'))
-        else if (err.code === 'rate-limit') setScanError(t('scan.errRateLimit'))
+        else if (err.code === 'invalid-key') setScanError(`${t('scan.errInvalidKey')}${suffix}`)
+        else if (err.code === 'rate-limit') setScanError(`${t('scan.errRateLimit')}${suffix}`)
         else if (err.code === 'timeout') setScanError(t('scan.errTimeout'))
         else if (err.code === 'empty') setScanError(t('scan.errEmpty'))
-        else setScanError(t('scan.errNetwork'))
+        else setScanError(`${t('scan.errNetwork')}${suffix}`)
       } else {
-        setScanError(t('scan.errNetwork'))
+        const msg = err instanceof Error ? err.message : ''
+        setScanError(msg ? `${t('scan.errNetwork')} (${msg})` : t('scan.errNetwork'))
       }
     } finally {
       setScanning(false)

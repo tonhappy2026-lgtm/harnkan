@@ -4,55 +4,66 @@ export type ScanErrorCode = 'missing-key' | 'invalid-key' | 'rate-limit' | 'time
 
 export class ReceiptScanError extends Error {
   readonly code: ScanErrorCode
-  constructor(code: ScanErrorCode) {
-    super(code)
+  readonly detail?: string
+  constructor(code: ScanErrorCode, detail?: string) {
+    super(detail ? `${code}: ${detail}` : code)
     this.code = code
+    this.detail = detail
   }
 }
 
-const GEMINI_MODEL = 'gemini-2.5-flash'
-const MAX_DIMENSION = 1600
-const TIMEOUT_MS = 30_000
+const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash']
+const MAX_DIMENSION = 1280
+const TIMEOUT_MS = 35_000
+
+async function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => {
+      const res = String(reader.result ?? '')
+      const comma = res.indexOf(',')
+      resolve(comma >= 0 ? res.slice(comma + 1) : res)
+    }
+    reader.onerror = () => reject(new Error('blob-read-failed'))
+    reader.readAsDataURL(blob)
+  })
+}
 
 async function fileToBase64Jpeg(file: File): Promise<{ mimeType: string; data: string }> {
-  // Resize on Canvas to keep uploads fast and lightweight on mobile networks.
+  // Use ObjectURL + Canvas to resize cleanly without blowing up iOS Safari memory on 12-48MP camera photos.
+  const objectUrl = URL.createObjectURL(file)
   try {
-    const dataUrl = await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader()
-      reader.onload = () => resolve(String(reader.result))
-      reader.onerror = () => reject(new Error('read-failed'))
-      reader.readAsDataURL(file)
-    })
-
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
       const el = new Image()
       el.onload = () => resolve(el)
-      el.onerror = () => reject(new Error('img-load-failed'))
-      el.src = dataUrl
+      el.onerror = () => reject(new Error('img-decode-failed'))
+      el.src = objectUrl
     })
 
-    const scale = Math.min(1, MAX_DIMENSION / Math.max(img.width || 1, img.height || 1))
-    const w = Math.max(1, Math.round(img.width * scale))
-    const h = Math.max(1, Math.round(img.height * scale))
+    const w0 = img.naturalWidth || img.width || 1
+    const h0 = img.naturalHeight || img.height || 1
+    const scale = Math.min(1, MAX_DIMENSION / Math.max(w0, h0))
+    const w = Math.max(1, Math.round(w0 * scale))
+    const h = Math.max(1, Math.round(h0 * scale))
+
     const canvas = document.createElement('canvas')
     canvas.width = w
     canvas.height = h
     const ctx = canvas.getContext('2d')
     if (ctx) {
       ctx.drawImage(img, 0, 0, w, h)
-      const resized = canvas.toDataURL('image/jpeg', 0.85)
-      const base64 = resized.split(',')[1]
-      if (base64) return { mimeType: 'image/jpeg', data: base64 }
+      const jpegBlob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.82))
+      if (jpegBlob && jpegBlob.size > 0) {
+        return { mimeType: 'image/jpeg', data: await blobToBase64(jpegBlob) }
+      }
     }
-    return { mimeType: file.type || 'image/jpeg', data: dataUrl.split(',')[1] ?? '' }
   } catch {
-    // Fallback: send original file bytes if canvas decoding fails (e.g. unsupported format)
-    const buf = await file.arrayBuffer()
-    let binary = ''
-    const bytes = new Uint8Array(buf)
-    for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i])
-    return { mimeType: file.type || 'image/jpeg', data: btoa(binary) }
+    // Fall through to raw file upload (e.g. if HEIC decoding fails in canvas)
+  } finally {
+    URL.revokeObjectURL(objectUrl)
   }
+
+  return { mimeType: file.type || 'image/jpeg', data: await blobToBase64(file) }
 }
 
 const PROMPT = `Extract ONLY the ordered food and drink line items from this restaurant receipt image.
@@ -63,70 +74,106 @@ Rules:
 4. EXCLUDE all summary/tax/payment lines: Subtotal, Service Charge, VAT, Tax, Discount, Rounding, Total, Grand Total, Cash, Change, PromptPay, Credit Card.
 5. Keep item names in their original language (Thai or English), clean and concise.`
 
+async function callGeminiModel(
+  model: string,
+  key: string,
+  mimeType: string,
+  data: string,
+  signal: AbortSignal,
+): Promise<{ status: number; bodyText: string }> {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    signal,
+    body: JSON.stringify({
+      contents: [
+        {
+          parts: [{ text: PROMPT }, { inline_data: { mime_type: mimeType, data } }],
+        },
+      ],
+      generationConfig: {
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: 'OBJECT',
+          properties: {
+            items: {
+              type: 'ARRAY',
+              items: {
+                type: 'OBJECT',
+                properties: {
+                  name: { type: 'STRING' },
+                  price: { type: 'NUMBER' },
+                },
+                required: ['name', 'price'],
+              },
+            },
+          },
+          required: ['items'],
+        },
+      },
+    }),
+  })
+  const bodyText = await res.text()
+  return { status: res.status, bodyText }
+}
+
+function extractApiMessage(bodyText: string): string {
+  try {
+    const parsed = JSON.parse(bodyText) as { error?: { message?: string } }
+    if (parsed.error?.message) return parsed.error.message
+  } catch {
+    // ignore
+  }
+  return bodyText.slice(0, 120)
+}
+
 export async function scanReceiptImage(file: File, apiKey: string): Promise<ScannedItem[]> {
   const key = apiKey.trim()
   if (!key) throw new ReceiptScanError('missing-key')
 
   const { mimeType, data } = await fileToBase64Jpeg(file)
+  if (!data) throw new ReceiptScanError('network', 'empty-image-data')
+
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)
 
   try {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(key)}`
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      signal: controller.signal,
-      body: JSON.stringify({
-        contents: [
-          {
-            parts: [{ text: PROMPT }, { inline_data: { mime_type: mimeType, data } }],
-          },
-        ],
-        generationConfig: {
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: 'OBJECT',
-            properties: {
-              items: {
-                type: 'ARRAY',
-                items: {
-                  type: 'OBJECT',
-                  properties: {
-                    name: { type: 'STRING' },
-                    price: { type: 'NUMBER' },
-                  },
-                  required: ['name', 'price'],
-                },
-              },
-            },
-            required: ['items'],
-          },
-        },
-      }),
-    })
+    let lastStatus = 0
+    let lastDetail = ''
 
-    if (res.status === 400 || res.status === 401 || res.status === 403) {
-      throw new ReceiptScanError('invalid-key')
-    }
-    if (res.status === 429) {
-      throw new ReceiptScanError('rate-limit')
-    }
-    if (!res.ok) {
-      throw new ReceiptScanError('network')
+    for (const model of GEMINI_MODELS) {
+      const { status, bodyText } = await callGeminiModel(model, key, mimeType, data, controller.signal)
+      if (status === 200) {
+        const json = JSON.parse(bodyText) as {
+          candidates?: { content?: { parts?: { text?: string }[] } }[]
+        }
+        const text = json.candidates?.[0]?.content?.parts?.[0]?.text ?? ''
+        const items = parseReceiptResponse(text)
+        if (items.length === 0) throw new ReceiptScanError('empty')
+        return items
+      }
+
+      lastStatus = status
+      lastDetail = extractApiMessage(bodyText)
+
+      // If model not found (404), try fallback model; otherwise stop immediately.
+      if (status === 404) continue
+      if (status === 401 || status === 403 || (status === 400 && /api.?key/i.test(lastDetail))) {
+        throw new ReceiptScanError('invalid-key', lastDetail)
+      }
+      if (status === 429) {
+        throw new ReceiptScanError('rate-limit', lastDetail)
+      }
+      throw new ReceiptScanError('network', `HTTP ${status}: ${lastDetail}`)
     }
 
-    const json = (await res.json()) as {
-      candidates?: { content?: { parts?: { text?: string }[] } }[]
-    }
-    const text = json.candidates?.[0]?.content?.parts?.[0]?.text ?? ''
-    const items = parseReceiptResponse(text)
-    if (items.length === 0) throw new ReceiptScanError('empty')
-    return items
+    throw new ReceiptScanError('network', `HTTP ${lastStatus}: ${lastDetail}`)
   } catch (err) {
     if (err instanceof ReceiptScanError) throw err
     if (err instanceof DOMException && err.name === 'AbortError') throw new ReceiptScanError('timeout')
-    throw new ReceiptScanError('network')
+    const msg = err instanceof Error ? err.message : String(err)
+    throw new ReceiptScanError('network', msg)
   } finally {
     clearTimeout(timer)
   }
