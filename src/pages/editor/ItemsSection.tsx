@@ -1,4 +1,4 @@
-import { useRef, useState, type ChangeEvent } from 'react'
+import { useEffect, useState, type ChangeEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { newItem } from '../../domain/factory'
 import { formatBaht, parseBaht, type Satang } from '../../domain/money'
@@ -49,12 +49,16 @@ function MoneyInput({
 export function ItemsSection({ bill, onChange }: { bill: Bill; onChange: (patch: Partial<Bill>) => void }) {
   const t = useT()
   const nav = useNavigate()
-  const fileRef = useRef<HTMLInputElement>(null)
   const [editingItemId, setEditingItemId] = useState<string | null>(null)
+  const [apiKey, setApiKey] = useState<string>('')
   const [scanning, setScanning] = useState(false)
   const [scanError, setScanError] = useState<string | null>(null)
   const [needKeyOpen, setNeedKeyOpen] = useState(false)
   const [previewItems, setPreviewItems] = useState<ScannedItem[] | null>(null)
+
+  useEffect(() => {
+    getSettings().then((s) => setApiKey(s.geminiApiKey?.trim() ?? ''))
+  }, [])
 
   if (bill.mode === 'equal') {
     return (
@@ -101,23 +105,13 @@ export function ItemsSection({ bill, onChange }: { bill: Bill; onChange: (patch:
     return { isAll: false, people: active, warn: false }
   }
 
-  async function handleScanClick() {
-    setScanError(null)
-    const s = await getSettings()
-    if (!s.geminiApiKey?.trim()) {
-      setNeedKeyOpen(true)
-      return
-    }
-    fileRef.current?.click()
-  }
-
   async function handleFileChange(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     e.target.value = ''
     if (!file) return
 
-    const s = await getSettings()
-    if (!s.geminiApiKey?.trim()) {
+    const key = apiKey || (await getSettings()).geminiApiKey?.trim() || ''
+    if (!key) {
       setNeedKeyOpen(true)
       return
     }
@@ -125,7 +119,7 @@ export function ItemsSection({ bill, onChange }: { bill: Bill; onChange: (patch:
     setScanning(true)
     setScanError(null)
     try {
-      const items = await scanReceiptImage(file, s.geminiApiKey)
+      const items = await scanReceiptImage(file, key)
       setPreviewItems(items)
     } catch (err) {
       if (err instanceof ReceiptScanError) {
@@ -221,17 +215,44 @@ export function ItemsSection({ bill, onChange }: { bill: Bill; onChange: (patch:
         })}
         <div className="cell" style={{ justifyContent: 'space-between' }}>
           <Button onClick={() => onChange({ items: [...bill.items, newItem()] })}>+ {t('editor.addItem')}</Button>
-          <Button variant="tinted" style={{ minHeight: 36, padding: '6px 12px' }} disabled={scanning} onClick={handleScanClick}>
-            {scanning ? t('scan.scanning') : `📷 ${t('scan.button')}`}
-          </Button>
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/*"
-            aria-label={t('scan.button')}
-            style={{ display: 'none' }}
-            onChange={handleFileChange}
-          />
+          {apiKey ? (
+            <label
+              className="btn btn-tinted"
+              style={{
+                minHeight: 36,
+                padding: '6px 12px',
+                cursor: scanning ? 'default' : 'pointer',
+                opacity: scanning ? 0.5 : 1,
+                position: 'relative',
+                overflow: 'hidden',
+              }}
+            >
+              {scanning ? t('scan.scanning') : `📷 ${t('scan.button')}`}
+              <input
+                type="file"
+                accept="image/*"
+                aria-label={t('scan.button')}
+                disabled={scanning}
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  opacity: 0,
+                  width: '100%',
+                  height: '100%',
+                  cursor: 'pointer',
+                }}
+                onChange={handleFileChange}
+              />
+            </label>
+          ) : (
+            <Button
+              variant="tinted"
+              style={{ minHeight: 36, padding: '6px 12px' }}
+              onClick={() => setNeedKeyOpen(true)}
+            >
+              📷 {t('scan.button')}
+            </Button>
+          )}
         </div>
         {scanError && (
           <div className="cell" style={{ color: 'var(--red)', fontSize: 13 }}>
