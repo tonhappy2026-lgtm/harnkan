@@ -128,12 +128,18 @@ button.cell:active { background: var(--fill-neutral); }
 .chip { border: none; border-radius: 14px; padding: 5px 11px; font-size: 13px; font-weight: 500; background: var(--fill-neutral); color: var(--label); }
 .chip[aria-pressed='true'] { background: var(--tint); color: #fff; }
 .consumer-pill {
-  border: none; background: var(--tint-soft); color: var(--tint);
-  border-radius: 12px; padding: 3px 10px; font-size: 12px; font-weight: 600;
-  display: inline-flex; align-items: center; gap: 4px; max-width: 100%;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  border: 1px solid var(--sep); background: var(--tint-soft); color: var(--label);
+  border-radius: 12px; padding: 4px 9px; font-size: 13px; font-weight: 500;
+  display: inline-flex; align-items: center; flex-wrap: wrap; gap: 5px; max-width: 100%;
+  text-align: left;
 }
 .consumer-pill.warn { background: color-mix(in srgb, var(--orange) 18%, transparent); color: var(--orange); }
+.consumer-tag {
+  display: inline-flex; align-items: center; gap: 4px;
+  background: var(--group); border-radius: 999px; padding: 1px 7px 1px 2px;
+  font-size: 12px; font-weight: 600; color: var(--label);
+}
+.consumer-edit { font-size: 12px; font-weight: 600; color: var(--tint); margin-left: 2px; }
 
 /* Bottom bar */
 .bottombar {

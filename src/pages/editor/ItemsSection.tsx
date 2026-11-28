@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { newItem } from '../../domain/factory'
 import { formatBaht, parseBaht, type Satang } from '../../domain/money'
-import type { Bill, Item } from '../../domain/types'
+import type { Bill, Item, Person } from '../../domain/types'
 import { useT } from '../../i18n'
 import { Avatar, Button, Section, Sheet } from '../../ui/kit'
 
@@ -83,13 +83,12 @@ export function ItemsSection({ bill, onChange }: { bill: Bill; onChange: (patch:
     updateItem(item.id, { consumerIds: normalized })
   }
 
-  function consumerSummary(item: Item): { label: string; warn: boolean } {
-    if (item.consumerIds.length === 0) return { label: t('editor.everyone'), warn: false }
+  function activeConsumers(item: Item): { isAll: boolean; people: Person[]; warn: boolean } {
+    if (item.consumerIds.length === 0) return { isAll: true, people: bill.people, warn: false }
     const active = bill.people.filter((p) => item.consumerIds.includes(p.id))
-    if (active.length === 0) return { label: '0', warn: true }
-    if (active.length === bill.people.length) return { label: t('editor.everyone'), warn: false }
-    if (active.length <= 2) return { label: active.map((p) => p.name).join(', '), warn: false }
-    return { label: `${active[0].name}, ${active[1].name} +${active.length - 2}`, warn: false }
+    if (active.length === 0) return { isAll: false, people: [], warn: true }
+    if (active.length === bill.people.length) return { isAll: true, people: bill.people, warn: false }
+    return { isAll: false, people: active, warn: false }
   }
 
   const editingItem = bill.items.find((it) => it.id === editingItemId) ?? null
@@ -98,9 +97,9 @@ export function ItemsSection({ bill, onChange }: { bill: Bill; onChange: (patch:
     <>
       <Section header={t('editor.items')}>
         {bill.items.map((it) => {
-          const sum = consumerSummary(it)
+          const info = activeConsumers(it)
           return (
-            <div key={it.id} className="cell" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 5 }}>
+            <div key={it.id} className="cell" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
               <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                 <input
                   className="input"
@@ -122,11 +121,32 @@ export function ItemsSection({ bill, onChange }: { bill: Bill; onChange: (patch:
                 <div style={{ display: 'flex', alignItems: 'center' }}>
                   <button
                     type="button"
-                    className={`consumer-pill ${sum.warn ? 'warn' : ''}`.trim()}
+                    className={`consumer-pill ${info.warn ? 'warn' : ''}`.trim()}
                     aria-label={`${t('editor.selectConsumers')} ${it.name || ''}`.trim()}
                     onClick={() => setEditingItemId(it.id)}
                   >
-                    {sum.label} ▾
+                    {info.warn ? (
+                      <span>0</span>
+                    ) : info.isAll ? (
+                      <>
+                        <span style={{ display: 'inline-flex', gap: 2 }}>
+                          {info.people.map((p) => (
+                            <Avatar key={p.id} name={p.name} size="sm" />
+                          ))}
+                        </span>
+                        <span style={{ fontWeight: 600 }}>
+                          {t('editor.everyone')} ({info.people.length})
+                        </span>
+                      </>
+                    ) : (
+                      info.people.map((p) => (
+                        <span key={p.id} className="consumer-tag">
+                          <Avatar name={p.name} size="sm" />
+                          {p.name}
+                        </span>
+                      ))
+                    )}
+                    <span className="consumer-edit">▾</span>
                   </button>
                 </div>
               )}
