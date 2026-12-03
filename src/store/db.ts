@@ -12,7 +12,13 @@ function detectLanguage(): Settings['language'] {
 }
 
 export function defaultSettings(): Settings {
-  return { language: detectLanguage(), friends: [], defaults: { scPercent: 10, vatPercent: 7 } }
+  return {
+    language: detectLanguage(),
+    scanProvider: 'openthai',
+    openThaiProxyUrl: 'https://harnkan-openthai.tonhappy2016.workers.dev',
+    friends: [],
+    defaults: { scPercent: 10, vatPercent: 7 },
+  }
 }
 
 export async function listBills(): Promise<Bill[]> {

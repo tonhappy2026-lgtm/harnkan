@@ -13,7 +13,7 @@ export class ReceiptScanError extends Error {
   }
 }
 
-const OPENTHAI_ENDPOINT = 'https://api.iapp.co.th/v3/llm/openthai2p0/chat/completions'
+const OPENTHAI_ENDPOINT = 'https://harnkan-openthai.tonhappy2016.workers.dev'
 const OPENTHAI_MODEL = 'openthai2.0'
 const GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash', 'gemini-3.0-flash', 'gemini-2.5-flash']
 const MAX_DIMENSION = 1280

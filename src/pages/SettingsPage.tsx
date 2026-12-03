@@ -226,7 +226,7 @@ export default function SettingsPage({ onLangChange }: { onLangChange?: (lang: L
                 type="url"
                 autoComplete="off"
                 spellCheck={false}
-                placeholder="https://xxx.workers.dev"
+                placeholder="https://harnkan-openthai.tonhappy2016.workers.dev"
                 aria-label={t('settings.openThaiProxy')}
                 value={openThaiProxy}
                 onChange={(e) => {
