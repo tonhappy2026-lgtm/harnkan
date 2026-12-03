@@ -41,7 +41,7 @@ interface Backup {
 }
 
 export async function exportAll(): Promise<string> {
-  const { geminiApiKey: _omit, ...safeSettings } = await getSettings()
+  const { geminiApiKey: _omitG, openThaiApiKey: _omitO, ...safeSettings } = await getSettings()
   const backup: Backup = { app: 'harnkan', version: 1, settings: safeSettings, bills: await listBills() }
   return JSON.stringify(backup, null, 2)
 }
@@ -133,11 +133,12 @@ export async function importAll(json: string): Promise<void> {
   }
   const existing = await getSettings()
   const bills = data.bills as Bill[]
-  const { geminiApiKey: _ignored, ...incomingSettings } = data.settings
+  const { geminiApiKey: _ignoredG, openThaiApiKey: _ignoredO, ...incomingSettings } = data.settings
   const settings: Settings = {
     ...defaultSettings(),
     ...incomingSettings,
     ...(existing.geminiApiKey ? { geminiApiKey: existing.geminiApiKey } : {}),
+    ...(existing.openThaiApiKey ? { openThaiApiKey: existing.openThaiApiKey } : {}),
   }
   await clearStore(store)
   await setMany([[SETTINGS, settings], ...bills.map((b) => [BILL_PREFIX + b.id, b] as [string, Bill])], store)

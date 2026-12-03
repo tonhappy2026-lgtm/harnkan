@@ -38,9 +38,13 @@ export interface Bill {
 
 export type PromptPayType = 'phone' | 'nationalId' | 'ewallet'
 
+export type ScanProvider = 'openthai' | 'gemini'
+
 export interface Settings {
   language: 'th' | 'en'
   promptPay?: { type: PromptPayType; id: string }
+  scanProvider?: ScanProvider
+  openThaiApiKey?: string
   geminiApiKey?: string
   friends: Person[]
   defaults: { scPercent: number; vatPercent: number }

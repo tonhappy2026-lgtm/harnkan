@@ -2,7 +2,7 @@ import { useEffect, useState, type ChangeEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { newPerson } from '../domain/factory'
 import { normalizePromptPayId } from '../domain/promptpay'
-import type { PromptPayType, Settings } from '../domain/types'
+import type { PromptPayType, ScanProvider, Settings } from '../domain/types'
 import { useT, type Lang } from '../i18n'
 import { exportAll, getSettings, importAll, saveSettings } from '../store/db'
 import { Button, Cell, NavBar, Section, Segmented } from '../ui/kit'
@@ -13,6 +13,8 @@ export default function SettingsPage({ onLangChange }: { onLangChange?: (lang: L
   const [settings, setSettings] = useState<Settings | null>(null)
   const [ppType, setPpType] = useState<PromptPayType>('phone')
   const [ppRaw, setPpRaw] = useState('')
+  const [scanProvider, setScanProvider] = useState<ScanProvider>('openthai')
+  const [openThaiKey, setOpenThaiKey] = useState('')
   const [geminiKey, setGeminiKey] = useState('')
   const [showKey, setShowKey] = useState(false)
   const [scText, setScText] = useState('10')
@@ -24,6 +26,8 @@ export default function SettingsPage({ onLangChange }: { onLangChange?: (lang: L
     setSettings(s)
     setPpType(s.promptPay?.type ?? 'phone')
     setPpRaw(s.promptPay?.id ?? '')
+    setScanProvider(s.scanProvider ?? 'openthai')
+    setOpenThaiKey(s.openThaiApiKey ?? '')
     setGeminiKey(s.geminiApiKey ?? '')
     setScText(String(s.defaults.scPercent))
     setVatText(String(s.defaults.vatPercent))
@@ -157,29 +161,57 @@ export default function SettingsPage({ onLangChange }: { onLangChange?: (lang: L
         <Section
           header={t('settings.aiScan')}
           footer={
-            <>
-              {t('settings.geminiHint')}{' '}
-              <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer" style={{ color: 'var(--tint)' }}>
-                aistudio.google.com/apikey
-              </a>
-            </>
+            scanProvider === 'openthai' ? (
+              <>
+                {t('settings.openThaiHint')}{' '}
+                <a href="https://iapp.co.th" target="_blank" rel="noreferrer" style={{ color: 'var(--tint)' }}>
+                  iapp.co.th
+                </a>
+              </>
+            ) : (
+              <>
+                {t('settings.geminiHint')}{' '}
+                <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer" style={{ color: 'var(--tint)' }}>
+                  aistudio.google.com/apikey
+                </a>
+              </>
+            )
           }
         >
+          <div className="cell">
+            <Segmented<ScanProvider>
+              value={scanProvider}
+              options={[
+                { value: 'openthai', label: 'OpenThai' },
+                { value: 'gemini', label: 'Gemini' },
+              ]}
+              onChange={(p) => {
+                setScanProvider(p)
+                persist({ ...settings, scanProvider: p })
+              }}
+            />
+          </div>
           <div className="cell">
             <input
               className="input"
               type={showKey ? 'text' : 'password'}
               autoComplete="off"
               spellCheck={false}
-              placeholder={t('settings.geminiKey')}
-              aria-label={t('settings.geminiKey')}
-              value={geminiKey}
+              placeholder={scanProvider === 'openthai' ? t('settings.openThaiKey') : t('settings.geminiKey')}
+              aria-label={scanProvider === 'openthai' ? t('settings.openThaiKey') : t('settings.geminiKey')}
+              value={scanProvider === 'openthai' ? openThaiKey : geminiKey}
               onChange={(e) => {
                 const v = e.target.value
-                setGeminiKey(v)
-                const next = { ...settings }
-                if (v.trim()) next.geminiApiKey = v.trim()
-                else delete next.geminiApiKey
+                const next = { ...settings, scanProvider }
+                if (scanProvider === 'openthai') {
+                  setOpenThaiKey(v)
+                  if (v.trim()) next.openThaiApiKey = v.trim()
+                  else delete next.openThaiApiKey
+                } else {
+                  setGeminiKey(v)
+                  if (v.trim()) next.geminiApiKey = v.trim()
+                  else delete next.geminiApiKey
+                }
                 persist(next)
               }}
             />

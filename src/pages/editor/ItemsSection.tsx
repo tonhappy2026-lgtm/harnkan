@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { newItem } from '../../domain/factory'
 import { formatBaht, parseBaht, type Satang } from '../../domain/money'
 import type { ScannedItem } from '../../domain/receipt'
-import type { Bill, Item, Person } from '../../domain/types'
+import type { Bill, Item, Person, ScanProvider } from '../../domain/types'
 import { useT } from '../../i18n'
 import { ReceiptScanError, scanReceiptImage } from '../../scan/geminiReceipt'
 import { getSettings } from '../../store/db'
@@ -50,6 +50,7 @@ export function ItemsSection({ bill, onChange }: { bill: Bill; onChange: (patch:
   const t = useT()
   const nav = useNavigate()
   const [editingItemId, setEditingItemId] = useState<string | null>(null)
+  const [scanProvider, setScanProvider] = useState<ScanProvider>('openthai')
   const [apiKey, setApiKey] = useState<string>('')
   const [scanning, setScanning] = useState(false)
   const [scanError, setScanError] = useState<string | null>(null)
@@ -57,7 +58,11 @@ export function ItemsSection({ bill, onChange }: { bill: Bill; onChange: (patch:
   const [previewItems, setPreviewItems] = useState<ScannedItem[] | null>(null)
 
   useEffect(() => {
-    getSettings().then((s) => setApiKey(s.geminiApiKey?.trim() ?? ''))
+    getSettings().then((s) => {
+      const p: ScanProvider = s.scanProvider ?? 'openthai'
+      setScanProvider(p)
+      setApiKey((p === 'openthai' ? s.openThaiApiKey : s.geminiApiKey)?.trim() ?? '')
+    })
   }, [])
 
   if (bill.mode === 'equal') {
@@ -110,7 +115,9 @@ export function ItemsSection({ bill, onChange }: { bill: Bill; onChange: (patch:
     e.target.value = ''
     if (!file) return
 
-    const key = apiKey || (await getSettings()).geminiApiKey?.trim() || ''
+    const s = await getSettings()
+    const provider: ScanProvider = s.scanProvider ?? scanProvider
+    const key = (provider === 'openthai' ? s.openThaiApiKey : s.geminiApiKey)?.trim() || apiKey
     if (!key) {
       setNeedKeyOpen(true)
       return
@@ -119,7 +126,7 @@ export function ItemsSection({ bill, onChange }: { bill: Bill; onChange: (patch:
     setScanning(true)
     setScanError(null)
     try {
-      const items = await scanReceiptImage(file, key)
+      const items = await scanReceiptImage(file, key, provider)
       setPreviewItems(items)
     } catch (err) {
       if (err instanceof ReceiptScanError) {

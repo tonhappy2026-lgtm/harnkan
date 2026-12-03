@@ -7,24 +7,48 @@ export interface ScannedItem {
   unitPrice: Satang
 }
 
+function tryParseJson(text: string): unknown {
+  try {
+    return JSON.parse(text)
+  } catch {
+    // Extract first {...} or [...] block if the model included surrounding prose or reasoning
+    const objStart = text.indexOf('{')
+    const objEnd = text.lastIndexOf('}')
+    if (objStart >= 0 && objEnd > objStart) {
+      try {
+        return JSON.parse(text.slice(objStart, objEnd + 1))
+      } catch {
+        // fall through
+      }
+    }
+    const arrStart = text.indexOf('[')
+    const arrEnd = text.lastIndexOf(']')
+    if (arrStart >= 0 && arrEnd > arrStart) {
+      try {
+        return JSON.parse(text.slice(arrStart, arrEnd + 1))
+      } catch {
+        // fall through
+      }
+    }
+    return null
+  }
+}
+
 /**
- * Parse and sanitize the JSON text returned by Gemini Vision API into valid food items.
- * Accepts `{ items: [{ name, price }] }` (also strips accidental markdown fences).
+ * Parse and sanitize JSON text returned by Vision APIs (OpenThai / Gemini) into valid food items.
+ * Accepts `{ items: [{ name, price }] }` (strips markdown fences and surrounding prose).
  */
 export function parseReceiptResponse(raw: string): ScannedItem[] {
   const cleaned = raw
     .trim()
+    .replace(/<think>[\s\S]*?<\/think>/gi, '')
     .replace(/^```(?:json)?\s*/i, '')
     .replace(/\s*```$/, '')
     .trim()
   if (!cleaned) return []
 
-  let data: unknown
-  try {
-    data = JSON.parse(cleaned)
-  } catch {
-    return []
-  }
+  const data = tryParseJson(cleaned)
+  if (!data) return []
 
   const list =
     Array.isArray(data)

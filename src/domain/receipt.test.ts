@@ -18,8 +18,8 @@ describe('parseReceiptResponse', () => {
     ])
   })
 
-  test('strips markdown code fences', () => {
-    const raw = '```json\n{"items":[{"name":"ส้มตำ","price":80}]}\n```'
+  test('strips markdown code fences and surrounding prose/think tags', () => {
+    const raw = '<think>reading receipt</think>\nนี่คือรายการ:\n```json\n{"items":[{"name":"ส้มตำ","price":80}]}\n```'
     const items = parseReceiptResponse(raw)
     expect(items).toHaveLength(1)
     expect(items[0].name).toBe('ส้มตำ')

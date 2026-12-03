@@ -48,12 +48,20 @@ describe('backup', () => {
     expect(await getBill(a.id)).toEqual(a)
     expect((await getSettings()).language).toBe('en')
   })
-  test('export omits geminiApiKey and import preserves local geminiApiKey', async () => {
-    await saveSettings({ ...(await getSettings()), language: 'en', geminiApiKey: 'AIzaSecretKey123' })
+  test('export omits API keys and import preserves local API keys', async () => {
+    await saveSettings({
+      ...(await getSettings()),
+      language: 'en',
+      geminiApiKey: 'AIzaSecretKey123',
+      openThaiApiKey: 'iAppSecret456',
+    })
     const json = await exportAll()
     expect(json).not.toContain('AIzaSecretKey123')
+    expect(json).not.toContain('iAppSecret456')
     await importAll(json)
-    expect((await getSettings()).geminiApiKey).toBe('AIzaSecretKey123')
+    const s = await getSettings()
+    expect(s.geminiApiKey).toBe('AIzaSecretKey123')
+    expect(s.openThaiApiKey).toBe('iAppSecret456')
   })
 
   test('invalid backup is rejected and data untouched', async () => {
