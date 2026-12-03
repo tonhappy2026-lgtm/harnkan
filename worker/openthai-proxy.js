@@ -13,7 +13,7 @@ function corsHeaders(request) {
 }
 
 export default {
-  async fetch(request) {
+  async fetch(request, env) {
     if (request.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: corsHeaders(request) })
     }
@@ -21,7 +21,7 @@ export default {
       return new Response('Method Not Allowed', { status: 405, headers: corsHeaders(request) })
     }
 
-    const apikey = request.headers.get('apikey') || ''
+    const apikey = request.headers.get('apikey') || env.IAPP_API_KEY || ''
     const upstream = await fetch(TARGET_URL, {
       method: 'POST',
       headers: {

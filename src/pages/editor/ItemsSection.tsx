@@ -61,7 +61,9 @@ export function ItemsSection({ bill, onChange }: { bill: Bill; onChange: (patch:
     getSettings().then((s) => {
       const p: ScanProvider = s.scanProvider ?? 'openthai'
       setScanProvider(p)
-      setApiKey((p === 'openthai' ? s.openThaiApiKey : s.geminiApiKey)?.trim() ?? '')
+      // OpenThai via Worker proxy can use Cloudflare Secret even when local key is empty
+      const hasReady = p === 'openthai' ? Boolean(s.openThaiApiKey?.trim() || s.openThaiProxyUrl?.trim()) : Boolean(s.geminiApiKey?.trim())
+      setApiKey(hasReady ? (p === 'openthai' ? s.openThaiApiKey?.trim() || 'worker-secret' : s.geminiApiKey?.trim() || '') : '')
     })
   }, [])
 
@@ -117,8 +119,8 @@ export function ItemsSection({ bill, onChange }: { bill: Bill; onChange: (patch:
 
     const s = await getSettings()
     const provider: ScanProvider = s.scanProvider ?? scanProvider
-    const key = (provider === 'openthai' ? s.openThaiApiKey : s.geminiApiKey)?.trim() || apiKey
-    if (!key) {
+    const key = (provider === 'openthai' ? s.openThaiApiKey : s.geminiApiKey)?.trim() ?? ''
+    if (!key && provider !== 'openthai') {
       setNeedKeyOpen(true)
       return
     }

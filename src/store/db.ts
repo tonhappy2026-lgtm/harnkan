@@ -15,7 +15,7 @@ export function defaultSettings(): Settings {
   return {
     language: detectLanguage(),
     scanProvider: 'openthai',
-    openThaiProxyUrl: 'https://harnkan-openthai.tonhappy2016.workers.dev',
+    openThaiProxyUrl: 'https://shy-unit-5b76.tonhappy2016.workers.dev/',
     friends: [],
     defaults: { scPercent: 10, vatPercent: 7 },
   }

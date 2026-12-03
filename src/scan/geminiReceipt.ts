@@ -13,7 +13,7 @@ export class ReceiptScanError extends Error {
   }
 }
 
-const OPENTHAI_ENDPOINT = 'https://harnkan-openthai.tonhappy2016.workers.dev'
+const OPENTHAI_ENDPOINT = 'https://shy-unit-5b76.tonhappy2016.workers.dev/'
 const OPENTHAI_MODEL = 'openthai2.0'
 const GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash', 'gemini-3.0-flash', 'gemini-2.5-flash']
 const MAX_DIMENSION = 1280
@@ -261,7 +261,8 @@ export async function scanReceiptImage(
   openThaiProxyUrl?: string,
 ): Promise<ScannedItem[]> {
   const key = apiKey.trim()
-  if (!key) throw new ReceiptScanError('missing-key')
+  const hasWorkerProxy = provider === 'openthai' && Boolean(openThaiProxyUrl?.trim() || OPENTHAI_ENDPOINT)
+  if (!key && !hasWorkerProxy) throw new ReceiptScanError('missing-key')
 
   const { mimeType, data } = await fileToBase64Jpeg(file)
   if (!data) throw new ReceiptScanError('network', 'empty-image-data')
