@@ -52,6 +52,7 @@
   "scan.errEmpty": "No food items and prices were found in this photo.",
   "settings.aiScan": "AI Receipt Scan",
   "settings.openThaiKey": "OpenThai (iApp) API Key",
+  "settings.openThaiProxy": "Cloudflare Worker URL (Proxy)",
   "settings.openThaiHint": "Stored on this device only and excluded from backup exports. Get a key at",
   "settings.geminiKey": "Gemini API Key",
   "settings.geminiHint": "Stored on this device only and excluded from backup exports. Get a free key at",

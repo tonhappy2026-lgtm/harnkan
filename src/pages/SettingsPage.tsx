@@ -15,6 +15,7 @@ export default function SettingsPage({ onLangChange }: { onLangChange?: (lang: L
   const [ppRaw, setPpRaw] = useState('')
   const [scanProvider, setScanProvider] = useState<ScanProvider>('openthai')
   const [openThaiKey, setOpenThaiKey] = useState('')
+  const [openThaiProxy, setOpenThaiProxy] = useState('')
   const [geminiKey, setGeminiKey] = useState('')
   const [showKey, setShowKey] = useState(false)
   const [scText, setScText] = useState('10')
@@ -28,6 +29,7 @@ export default function SettingsPage({ onLangChange }: { onLangChange?: (lang: L
     setPpRaw(s.promptPay?.id ?? '')
     setScanProvider(s.scanProvider ?? 'openthai')
     setOpenThaiKey(s.openThaiApiKey ?? '')
+    setOpenThaiProxy(s.openThaiProxyUrl ?? '')
     setGeminiKey(s.geminiApiKey ?? '')
     setScText(String(s.defaults.scPercent))
     setVatText(String(s.defaults.vatPercent))
@@ -217,6 +219,27 @@ export default function SettingsPage({ onLangChange }: { onLangChange?: (lang: L
             />
             <Button onClick={() => setShowKey((s) => !s)}>{showKey ? t('settings.hide') : t('settings.show')}</Button>
           </div>
+          {scanProvider === 'openthai' && (
+            <div className="cell">
+              <input
+                className="input"
+                type="url"
+                autoComplete="off"
+                spellCheck={false}
+                placeholder="https://xxx.workers.dev"
+                aria-label={t('settings.openThaiProxy')}
+                value={openThaiProxy}
+                onChange={(e) => {
+                  const v = e.target.value
+                  setOpenThaiProxy(v)
+                  const next = { ...settings, scanProvider }
+                  if (v.trim()) next.openThaiProxyUrl = v.trim()
+                  else delete next.openThaiProxyUrl
+                  persist(next)
+                }}
+              />
+            </div>
+          )}
         </Section>
 
         <Section header={t('settings.friends')}>

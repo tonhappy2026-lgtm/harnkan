@@ -126,7 +126,7 @@ export function ItemsSection({ bill, onChange }: { bill: Bill; onChange: (patch:
     setScanning(true)
     setScanError(null)
     try {
-      const items = await scanReceiptImage(file, key, provider)
+      const items = await scanReceiptImage(file, key, provider, s.openThaiProxyUrl)
       setPreviewItems(items)
     } catch (err) {
       if (err instanceof ReceiptScanError) {

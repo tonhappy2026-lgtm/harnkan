@@ -52,6 +52,7 @@
   "scan.errEmpty": "ไม่พบรายการอาหารและราคาในรูปนี้ ลองถ่ายให้ชัดขึ้น",
   "settings.aiScan": "สแกนใบเสร็จด้วย AI",
   "settings.openThaiKey": "OpenThai (iApp) API Key",
+  "settings.openThaiProxy": "Cloudflare Worker URL (Proxy)",
   "settings.openThaiHint": "เก็บในเครื่องนี้เท่านั้นและไม่รวมในไฟล์สำรองข้อมูล ขอ Key ได้ที่",
   "settings.geminiKey": "Gemini API Key",
   "settings.geminiHint": "เก็บในเครื่องนี้เท่านั้นและไม่รวมในไฟล์สำรองข้อมูล ขอ Key ฟรีได้ที่",

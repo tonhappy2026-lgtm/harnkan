@@ -92,8 +92,10 @@ async function scanWithOpenThai(
   mimeType: string,
   data: string,
   signal: AbortSignal,
+  proxyUrl?: string,
 ): Promise<ScannedItem[]> {
-  const res = await fetch(OPENTHAI_ENDPOINT, {
+  const endpoint = proxyUrl?.trim() || OPENTHAI_ENDPOINT
+  const res = await fetch(endpoint, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -256,6 +258,7 @@ export async function scanReceiptImage(
   file: File,
   apiKey: string,
   provider: ScanProvider = 'openthai',
+  openThaiProxyUrl?: string,
 ): Promise<ScannedItem[]> {
   const key = apiKey.trim()
   if (!key) throw new ReceiptScanError('missing-key')
@@ -268,7 +271,7 @@ export async function scanReceiptImage(
 
   try {
     if (provider === 'openthai') {
-      return await scanWithOpenThai(key, mimeType, data, controller.signal)
+      return await scanWithOpenThai(key, mimeType, data, controller.signal, openThaiProxyUrl)
     }
     return await scanWithGemini(key, mimeType, data, controller.signal)
   } catch (err) {

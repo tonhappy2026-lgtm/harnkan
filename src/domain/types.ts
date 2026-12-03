@@ -45,6 +45,7 @@ export interface Settings {
   promptPay?: { type: PromptPayType; id: string }
   scanProvider?: ScanProvider
   openThaiApiKey?: string
+  openThaiProxyUrl?: string
   geminiApiKey?: string
   friends: Person[]
   defaults: { scPercent: number; vatPercent: number }
